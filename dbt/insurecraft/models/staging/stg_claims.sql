@@ -21,11 +21,12 @@ standardised as (
         end as peril,
         claim_type,
         case lower({{ tidy('status') }})
-            when 'Open'     then 'open'
-            when 'Settled'  then 'settled'
-            when 'Declined' then 'declined'
-            when 'Closed'   then 'clsd'
-            when 'Reopened' then 'reopened'
+            when 'open'     then 'Open'
+            when 'settled'  then 'Settled'
+            when 'declined' then 'Declined'
+            when 'closed'   then 'Closed'
+            when 'clsd'     then 'Closed'
+            when 'reopened' then 'Reopened'
         end as status,
         description
     from source
