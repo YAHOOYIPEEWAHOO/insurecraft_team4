@@ -103,5 +103,6 @@ def insurecraft_elt():
     extractPol = extract_load_policyholders()
     extractPay >> extractPost
     extractPol >> extractPost
+    extractPost >> dbt_build
     dbt_build >> reconcile()  # wait for dbt to finish before reconciling
 insurecraft_elt()
