@@ -8,4 +8,20 @@
   This hint is a Jinja comment on purpose: dbt would run the macros inside an ordinary -- comment.
 #}
 
-select 1 as todo  -- TODO: replace this line
+with policyh as (
+    select * from {{ source('insurecraft_raw', 'raw_policyholders') }} --remove duplicates
+),
+standaradised as (
+    select
+        policy_id,
+        {{ tidy('product') }} as product,
+        {{ normalise_postcode('postcode') }} as postcode,
+        row_number() over (partition by policy_id order by start_date) as _source_row
+    from policyh
+)
+select 
+    policy_id,
+    product,
+    postcode
+from standaradised
+where _source_row::int = 1
