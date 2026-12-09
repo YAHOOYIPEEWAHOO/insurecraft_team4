@@ -79,7 +79,7 @@ def insurecraft_elt():
     @task
     def extract_load_postcodes() -> int:
         from insurecraft_etl import elt_tasks
-        return elt_tasks.extract_load_postcodes()
+        return elt_tasks.lookup_load_postcodes()
 
     # TODO 2 (Wednesday afternoon onwards): a BashOperator called dbt_build with
     #         bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --profiles-dir ."
