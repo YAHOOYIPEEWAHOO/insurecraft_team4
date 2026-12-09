@@ -93,6 +93,9 @@ def insurecraft_elt():
     claims = extract_load_claims()
     # TODO 4: dependencies. Postcodes can only be looked up after policyholders are loaded.
     #         dbt_build waits for every load; reconcile runs after dbt_build.
-
+    @task.sensor(task_id="wait_for_policyholders", mode="reschedule", poke_interval=30, timeout=600)
+    def wait_for_policyholders() -> None:
+        marker = LANDING / f""
+        log.info(f"Waiting for {marker} to appear...")
 
 insurecraft_elt()
