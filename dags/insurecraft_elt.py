@@ -98,8 +98,10 @@ def insurecraft_elt():
     # TODO 4: dependencies. Postcodes can only be looked up after policyholders are loaded.
     #         dbt_build waits for every load; reconcile runs after dbt_build.
     
+    extractPay = extract_load_payments()
     extractPost = extract_load_postcodes()
     extractPol = extract_load_policyholders()
+    extractPay >> extractPost
     extractPol >> extractPost
     dbt_build >> reconcile()  # wait for dbt to finish before reconciling
 insurecraft_elt()
