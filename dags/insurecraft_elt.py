@@ -64,8 +64,6 @@ def insurecraft_elt():
         from insurecraft_etl import elt_tasks
         return elt_tasks.extract_load_claims()
 
-    # TODO 1: tasks for extract_load_payments, extract_load_policyholders and lookup_load_postcodes,
-    #         following the pattern above.
     @task
     def extract_load_payments() -> int:
         from insurecraft_etl import elt_tasks
@@ -101,8 +99,6 @@ def insurecraft_elt():
     extractPay = extract_load_payments()
     extractPost = extract_load_postcodes()
     extractPol = extract_load_policyholders()
-    extractPay >> extractPost
-    extractPol >> extractPost
-    extractPost >> dbt_build
+    [ extractPay, claims, extractPol >> extractPost] >> dbt_build
     dbt_build >> reconcile()  # wait for dbt to finish before reconciling
 insurecraft_elt()
