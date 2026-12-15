@@ -27,6 +27,8 @@ standardised as (
             when 'closed'   then 'Closed'
             when 'clsd'     then 'Closed'
             when 'reopened' then 'Reopened'
+            when 'unknown' then 'Unknown'
+            when '?' then 'Unknown'
         end as status,
         description
     from source
@@ -37,3 +39,4 @@ select distinct * from standardised
 where loss_date is not null
   and peril is not null
   and reported_date is not null
+  and status != 'Unknown'
