@@ -1,11 +1,14 @@
 version: 2
 
 models:
+
   - name: stg_claims
     description: Valid, standardised claims.
     columns:
+
       - name: claim_id
         data_tests: [unique, not_null]
+
       - name: policy_id
         description: Some claims point at policies missing from the export. dbt warns rather than fails.
         data_tests:
@@ -14,14 +17,18 @@ models:
               field: policy_id
               config:
                 severity: warn
+
+                
   - name: stg_claim_payments
     columns:
       - name: payment_id
         data_tests: [unique, not_null]
+        
   - name: stg_policyholders
     columns:
       - name: policy_id
         data_tests: [unique, not_null]
+        
   - name: stg_postcodes
     columns:
       - name: postcode

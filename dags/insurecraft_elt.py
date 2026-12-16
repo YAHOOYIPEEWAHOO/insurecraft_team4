@@ -79,9 +79,6 @@ def insurecraft_elt():
         from insurecraft_etl import elt_tasks
         return elt_tasks.lookup_load_postcodes()
 
-    # TODO 2 (Wednesday afternoon onwards): a BashOperator called dbt_build with
-    #         bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --profiles-dir ."
-    #         env=DBT_ENV, append_env=True   (keeps the passwords from .env and adds the dbt output folders)
     dbt_build = BashOperator(
     task_id="dbt_build",
     bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --profiles-dir .",
@@ -93,8 +90,8 @@ def insurecraft_elt():
         elt_tasks.reconcile()
 
     claims = extract_load_claims()
-    # TODO 4: dependencies. Postcodes can only be looked up after policyholders are loaded.
-    #         dbt_build waits for every load; reconcile runs after dbt_build.
+    # dependencies. Postcodes can only be looked up after policyholders are loaded.
+    # dbt_build waits for every load; reconcile runs after dbt_build.
     
     extractPay = extract_load_payments()
     extractPost = extract_load_postcodes()

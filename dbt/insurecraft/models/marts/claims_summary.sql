@@ -1,4 +1,3 @@
-
 WITH payment_summary AS (
     SELECT
         claim_id,
@@ -59,7 +58,7 @@ SELECT
     reported_date::date - loss_date::date AS days_to_report,
     status,
     CASE
-        WHEN status IN ('Closed', 'Settled')
+        WHEN status IN ('Closed', 'Settled','Declined')
              AND closed_date IS NOT NULL
         THEN closed_date::date
         ELSE '{{ var("as_of_date") }}'::date

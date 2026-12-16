@@ -11,6 +11,11 @@ models:
       - name: policy_ref
         data_tests: [not_null]
 
+      - name: product
+        data_tests: 
+          - accepted_values:
+              arguments:
+                values: ['Buildings', 'Contents', 'Buildings & Contents']
 
       - name: peril
         data_tests:

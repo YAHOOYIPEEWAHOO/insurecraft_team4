@@ -34,7 +34,6 @@ standardised as (
     from source
 )
 
--- TODO: keep only valid claims (same rules as week 3), then keep one row per claim_id
 select distinct * from standardised
 where loss_date is not null
   and peril is not null
