@@ -40,7 +40,7 @@ claims_with_details AS (
     -- keeps claims without postcode information
     LEFT JOIN {{ ref('stg_postcodes') }} AS pc
         ON p.postcode = pc.postcode
-
+    WHERE reported_date::date >= loss_date::date
 )
 
 SELECT
