@@ -103,11 +103,11 @@ The `dbt_project.yml` file provides the configuration of the dbt build. It is ov
 - snapshot pathing
 - clean-targets shows generated directories that can be removed with dbt clean
 
-- contains the date used for the as_of_date for days_to_report, used for checking consistency between ETL pipeline and ELT.
+- contains the date used for the `as_of_date` for `days_to_report`, used for checking consistency between ETL pipeline and ELT.
 
 configures both the staging and marts models to be materialised as PostgreSQL tables.
 - Staging: Raw source data is cleaned, standardised and prepared for further transformations. Materialising these models as tables means the cleaned data is stored in the database and can be reused by downstream models.
-- Marts: These models combine and transform the staging data into final, business-ready tables, such as claims_summary  
+- Marts: These models combine and transform the staging data into final, business-ready tables, such as `claims_summary`  
 
 Using table materialisation means dbt creates or rebuilds the tables when the models are run, rather than executing the underlying SQL every time a downstream query accesses them.
 
@@ -117,37 +117,37 @@ The `profiles.yml` file defines the PostgreSQL connection settings used by dbt. 
 For security, database credentials are retrieved from environment variables rather than being hardcoded into the configuration file.  
 
 Configuration:
-- insurecraft	Profile name, matching the profile: insurecraft setting in dbt_project.yml.
+- insurecraft	Profile name, matching the profile: insurecraft setting in `dbt_project.yml`.
 - target: dev	Specifies that dbt should use the development connection.
 - outputs	Defines the available database connection configurations.
 - type: postgres	Identifies PostgreSQL as the database platform.
-- host	Retrieves the PostgreSQL server address from INSURECRAFT_DB_HOST.
-- port	Retrieves the database port from INSURECRAFT_DB_PORT, defaulting to 5432 if not provided. as_number converts it into a numeric value.
-- user	Retrieves the database username from INSURECRAFT_DB_USER.
-- password	Retrieves the database password from INSURECRAFT_DB_PASSWORD.
-- dbname	Retrieves the PostgreSQL database name from INSURECRAFT_DB_NAME.
-- schema	Retrieves the target schema from TARGET_SCHEMA, determining where dbt creates its tables.
-- role	Retrieves the PostgreSQL role from INSURECRAFT_DB_ROLE, defaulting to insurecraft_learner.
+- host	Retrieves the PostgreSQL server address from `INSURECRAFT_DB_HOST`.
+- port	Retrieves the database port from `INSURECRAFT_DB_PORT`, defaulting to `5432` if not provided. `as_number` converts it into a numeric value.
+- user	Retrieves the database username from `INSURECRAFT_DB_USER`.
+- password	Retrieves the database password from `INSURECRAFT_DB_PASSWORD`.
+- dbname	Retrieves the PostgreSQL database name from `INSURECRAFT_DB_NAME`.
+- schema	Retrieves the target schema from `TARGET_SCHEMA`, determining where dbt creates its tables.
+- role	Retrieves the PostgreSQL role from `INSURECRAFT_DB_ROLE`, defaulting to `insurecraft_learner`.
 - threads: 4	Allows dbt to execute up to four model operations concurrently, where dependencies permit.
 
-The configuration uses Jinja env_var() function to retrieve connection details from environment variables.
+The configuration uses Jinja `env_var()` function to retrieve connection details from environment variables.
 
 ### .dbtignore
 
-This file is used to ensure that dbt build does not attempt to use files it cannot, solves the issue of .ipynb checkpoints breaking the build process
+This file is used to ensure that dbt build does not attempt to use files it cannot, solves the issue of `.ipynb` checkpoints breaking the build process
 
 ## macros
 ### normalise_postcode
 
 The `normalise_postcode.sql` macro standardises postcodes by converting them to uppercase, removing whitespace, reinserting the standard space before the final three characters, and validating the resulting format.
 
-Invalid or blank postcodes return NULL, preventing incorrectly formatted postcodes from being passed into downstream models.
+Invalid or blank postcodes return `NULL`, preventing incorrectly formatted postcodes from being passed into downstream models.
 
 `{% macro normalise_postcode(column) -%}`
-- {% macro %} declares a reusable dbt macro.
-- normalise_postcode is the macro name.
+- `{% macro %}` declares a reusable dbt macro.
+- `normalise_postcode` is the macro name.
 - column is the input argument, allowing the macro to work with different column names.
-- -%} controls whitespace in the generated SQL.
+- `-%}` controls whitespace in the generated SQL.
 
 Works the same as the transformation that cleans the postcodes in ETL pipeline. 
 It removes whitespace characters, uses upper to turn all postcodes to uppercase.
@@ -161,5 +161,85 @@ This macro is used in `stg_policyholders.sql` as part of staging transformation 
 ### tidy.sql
 The `tidy.sql` macro is for general purpose text cleaning, used for removing whitespace and blank values, while leaving null values alone.
 
-## Staging models
+# Staging models
+## _staging.yml
+
+The `_staging.yml` file provides documentation and data quality testing for the four staging models:
+- `stg_claims`
+- `stg_claim_payments`
+- `stg_policyholders`
+- `stg_postcodes`
+It uses dbt's YAML configuration to define column descriptions and tests, helping identify duplicate records, missing values and relationships between datasets.
+
+### stg_claims staging tests
+The models section lists the dbt models that this YAML file documents and tests.
+Each name must match the corresponding SQL model filename, for example, `stg_claims` refers to `stg_claims.sql`.
+The description explains the purpose of the model.
+
+These tests ensure that the `claim_id` column satisfies two conditions:
+`unique` Ensures each claim has a unique identifier, preventing duplicate claims.
+`not_null` Ensures every claim has an identifier.
+If either test fails, dbt reports a data quality failure.
+
+
+The `policy_id` test is particularly important because `claims` and `policyholders` are related datasets.
+The relationship test checks whether the `policy_id` values in `stg_claims` exist in the `policy_id` column of `stg_policyholders`.
+
+- relationships: Checks whether values in one column exist in another model.
+- to: Identifies the model being checked against, in this case `stg_policyholders`.
+- field: Specifies the column to match against, `policy_id`.
+- severity: warn: Reports unmatched policy IDs as warnings rather than failing the entire dbt build.
+
+The missing policyholder records are a known data quality issue from the initial export. Rather than stopping the entire pipeline, dbt reports the problem while allowing the remaining transformations to continue.
+
+This makes it possible to monitor data quality without unnecessarily preventing the production tables from being rebuilt.
+dbt relationship tests generally exclude NULL values in the column being tested. The test identifies non-NULL policy IDs that cannot be matched to a policyholder.
+
+### stg_claim_payments staging tests
+The tests ensure that every payment has a unique, non-NULL payment_id.
+
+This is important because payment records are aggregated later in the pipeline to calculate:
+- total_paid: Total payment amount per claim.
+- payment_count: Number of payments associated with each claim.
+Duplicate payment records could otherwise result in inflated payment totals.
+
+### stg_policyholders staging tests
+The tests ensure that every policyholder record has a unique, non-NULL policy_id.
+This is important because stg_policyholders is joined to stg_claims using policy_id when building the final claims summary.
+
+### stg_postcodes staging tests
+The tests ensure that every postcode record has a unique, non-NULL postcode.
+This is important because postcode data is used to enrich claims with geographical information, including:
+- Region
+- Local authority
+- Latitude
+- Longitude
+Ensuring postcode uniqueness helps prevent unintended row duplication when joining postcode data to policyholders.
+
+## _sources.yml
+`_sources.yml` file declares the raw PostgreSQL tables loaded by the Airflow extract-and-load tasks.
+Rather than hardcoding raw table names and schemas in SQL models, dbt uses source definitions to identify and reference the original datasets.
+The file also describes the purpose of each raw table, making it easier to understand where the staging data originates.
+
+## stg_claim_payments
+The `stg_claim_payments` model reads payment records from the `raw_claim_payments` source table and prepares them for use in the final `claims_summary`.
+It removes duplicate records using `distinct`, converts payment amounts and dates into appropriate data types, and excludes records with missing payment amounts. 
+
+## stg_claims
+The `stg_claims` model takes the raw claims data loaded into PostgreSQL and applies a series of cleaning and standardisation steps.
+
+It removes exact duplicate records, converts date columns into the correct data types, standardises peril and claim status values, and filters out records that do not meet the required data quality conditions. Uses the `tidy` macro for both `peril` and `status` before standardising both to correct field.
+
+## stg_policyholders
+The `stg_policyholders` model reads the raw `policyholder` data from PostgreSQL and applies several transformations:
+- Standardises product categories.
+- Normalises UK postcodes using a reusable dbt macro.
+- Removes duplicate policyholder records, retaining the first record for each policy ID.
+
+This uses your reusable `tidy()` macro and a SQL `CASE` statement to standardise the product categories.
+Retains the policyholder's unique policy identifier. This is particularly important because `policy_id` is used to join `policyholder` records to claims in the final `claims_summary` model.
+
+## stg_postcodes
+The `stg_postcodes` model retrieves raw postcode lookup records from PostgreSQL and prepares them for further geographical fields.
+It ensures there is one record per postcode, handles missing regional information, renames columns to make their purpose clearer and converts latitude and longitude into appropriate numeric data types.
 
