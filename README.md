@@ -243,3 +243,42 @@ Retains the policyholder's unique policy identifier. This is particularly import
 The `stg_postcodes` model retrieves raw postcode lookup records from PostgreSQL and prepares them for further geographical fields.
 It ensures there is one record per postcode, handles missing regional information, renames columns to make their purpose clearer and converts latitude and longitude into appropriate numeric data types.
 
+# Marts
+## _marts.yml
+The `_marts.yml` ensures that `claim_summary` has columns with correct field. 
+- `claim_id` is tested to ensure it is unique and not null
+- `policy_ref`is tested to ensure it is not null
+- `product` is tested to only accept values `['Buildings', 'Contents', 'Buildings & Contents']`
+- `peril` is tested to only accept values `['Fire', 'Flood', 'Theft', 'Storm', 'Accidental damage', 'Subsidence', 'Escape of water']`
+- `status` is tested to only accept values `['Open', 'Declined', 'Settled', 'Closed', 'Reopened']`
+- `total_paid` is tested to ensure it is not null.
+
+## claims_summary.sql
+`claims_summary.sql` is the final dbt model that combines the cleaned staging tables into one production-ready claims table. Joins and aggregation takes place here.
+
+It recreates the output of the Week 3 Python ETL transformation, but instead of transforming the data in Python, the SQL transformations are executed directly inside PostgreSQL.
+The model brings together:
+- Cleaned `claims` from `stg_claims`.
+- Policyholder information from `stg_policyholders`.
+- Payment `totals` from `stg_claim_payments`.
+- Geographic information from `stg_postcodes`.
+
+The result is one row per valid claim, enriched with policyholder, payment and postcode information, alongside calculated fields such as `policy_ref`, `days_to_report` and `days_open`.
+
+`payment_summary` summarises payment records so that each claim has a single row containing its payment totals.
+- `ref('stg_claim_payments')` references the cleaned payments staging model.
+- `SUM(amount)` calculates the total amount paid for each claim.
+- `COUNT(amount)` counts the number of payment records for each claim.
+- `GROUP BY claim_id` groups all payment records belonging to the same claim.
+
+`claims_with_details` joins the staging tables together. 
+- `stg_policyholders` inner joins onto `stg_claims` on `policy_id`. Inner join is to remove missing ids.
+- `payment_summary` left joins onto `stg_claims` on `claim_id`. This is to keep claims with no payment records.
+- `stg_postcodes` left joins onto `stg_claims` on `postcode`. This is to keep claims without postcode information.
+- `WHERE reported_date::date >= loss_date::date` makes sure that the reported dates are greater then loss dates as it would not be valid the other way round.
+
+After joining the staging models, the final SELECT determines which columns appear in the finished `claims_summary` table. With `policy_ref` salted the same exact way as the ETL pipeline to ensure consistent reconciliation. The `days_to_report` column calculates the days taken for a report to be made from the loss date. 
+The final case statement makes sure that when status is considered a condition of closed `('Closed', 'Settled','Declined')` and has a closed date, that date is used. Otherwise, the `as_of_date` in the `dbt_project.yml` is used as an end date, to calculate how long a case has been opened.
+
+# assert_no_negative_durations.sql
+Ensures `claim_summary` does not have any claims that have the `days_open` to be less then 0. This is why `claims_with_details` in `claims_summary` has the `WHERE reported_date::date >= loss_date::date` clause to ensure this test passes.

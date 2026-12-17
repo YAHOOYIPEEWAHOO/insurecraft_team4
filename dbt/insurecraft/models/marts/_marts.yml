@@ -7,7 +7,6 @@ models:
       - name: claim_id
         data_tests: [unique, not_null]
         
-      # TODO: add tests for policy_ref (not null), peril and status (accepted_values), total_paid (not null).
       - name: policy_ref
         data_tests: [not_null]
 
